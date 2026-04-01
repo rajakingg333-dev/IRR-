@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>IRR Calculator</title>
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background: #f4f4f4;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            margin: 30px auto;
+            width: 400px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px gray;
+        }
+        input {
+            margin: 5px;
+            padding: 8px;
+            width: 80%;
+        }
+        button {
+            padding: 10px;
+            margin-top: 10px;
+            background: green;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        #result {
+            margin-top: 15px;
+            font-weight: bold;
+            color: blue;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>IRR Calculator</h2>
+
+    <label>Number of Years:</label><br>
+    <input type="number" id="years" placeholder="e.g. 3"><br>
+
+    <button onclick="createInputs()">Create Cash Flow Inputs</button>
+
+    <div id="inputs"></div>
+
+    <button onclick="calculateIRR()">Calculate IRR</button>
+
+    <div id="result"></div>
+</div>
+
+<script>
+function createInputs() {
+    let years = document.getElementById("years").value;
+    let container = document.getElementById("inputs");
+    container.innerHTML = "";
+
+    for (let i = 0; i <= years; i++) {
+        container.innerHTML += 
+            `<input type="number" id="cf${i}" placeholder="Cash Flow Year ${i}"><br>`;
+    }
+}
+
+function calculateIRR() {
+    let years = document.getElementById("years").value;
+    let cashFlows = [];
+
+    for (let i = 0; i <= years; i++) {
+        let val = parseFloat(document.getElementById("cf" + i).value);
+        cashFlows.push(val);
+    }
+
+    let irr = computeIRR(cashFlows);
+
+    if (irr !== null) {
+        document.getElementById("result").innerText = 
+            "IRR = " + (irr * 100).toFixed(2) + " %";
+    } else {
+        document.getElementById("result").innerText = 
+            "IRR not found";
+    }
+}
+
+// IRR Calculation using Newton-Raphson Method
+function computeIRR(cashFlows) {
+    let guess = 0.1;
+    let maxIter = 1000;
+    let tol = 1e-6;
+
+    for (let i = 0; i < maxIter; i++) {
+        let npv = 0;
+        let dnpv = 0;
+
+        for (let t = 0; t < cashFlows.length; t++) {
+            npv += cashFlows[t] / Math.pow((1 + guess), t);
+            dnpv -= t * cashFlows[t] / Math.pow((1 + guess), t + 1);
+        }
+
+        let newGuess = guess - npv / dnpv;
+
+        if (Math.abs(newGuess - guess) < tol) {
+            return newGuess;
+        }
+
+        guess = newGuess;
+    }
+
+    return null;
+}
+</script>
+
+</body>
+</html>
