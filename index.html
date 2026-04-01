@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Engineering Economy Solver - UET Taxila Edition</title>
+    <title>Engineering Economy All in one Solver - UET Taxila Edition</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -25,15 +25,13 @@
         // --- Math Helpers ---
         const calculateIRR = (flows) => {
             if (flows.length === 0) return null;
-            // Aggregate flows by time
             const netFlows = flows.reduce((acc, f) => {
                 acc[f.t] = (acc[f.t] || 0) + f.val;
                 return acc;
             }, {});
             const entries = Object.entries(netFlows).map(([t, val]) => ({ t: parseInt(t), val }));
             
-            // Newton-Raphson Method
-            let r = 0.1; // Initial guess 10%
+            let r = 0.1; 
             for (let i = 0; i < 100; i++) {
                 let npv = 0;
                 let dNpv = 0;
@@ -41,6 +39,7 @@
                     npv += val / Math.pow(1 + r, t);
                     dNpv -= (t * val) / Math.pow(1 + r, t + 1);
                 }
+                if (Math.abs(dNpv) < 0.000001) break;
                 let nextR = r - npv / dNpv;
                 if (Math.abs(nextR - r) < 0.0001) return nextR * 100;
                 r = nextR;
@@ -185,17 +184,20 @@
                         <header className="flex justify-between items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
                             <div>
                                 <h1 className="text-3xl font-black text-slate-800 tracking-tight">EcoSolve <span className="text-blue-600">Pro</span></h1>
-                                <p className="text-slate-400 text-xs font-bold uppercase tracking-tighter">UET Taxila Engineering Economy Toolkit</p>
+                                <p className="text-slate-400 text-xs font-bold uppercase tracking-tighter">UET Taxila • 6th Semester Engineering Economics</p>
+                                <p className="text-blue-500 text-[10px] font-bold uppercase mt-1">Designed by Muhammad Haseeb Raja</p>
                             </div>
                             <div className="p-4 bg-blue-600 text-white rounded-2xl rotate-3 shadow-lg shadow-blue-200">
                                 <Icon name="trending-up" className="w-8 h-8" />
                             </div>
                         </header>
+                        
                         <main className="bg-white p-8 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100">
                             <CustomBuilder />
                         </main>
+                        
                         <footer className="text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">
-                            Built for Mechanical Engineering Semester 5 • 2026
+                            Mechanical Engineering • Session 2023 • Muhammad Haseeb Raja 
                         </footer>
                     </div>
                 </div>
