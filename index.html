@@ -2,117 +2,208 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>IRR Calculator</title>
-    <style>
-        body {
-            font-family: Arial;
-            text-align: center;
-            background: #f4f4f4;
-        }
-        .container {
-            background: white;
-            padding: 20px;
-            margin: 30px auto;
-            width: 400px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px gray;
-        }
-        input {
-            margin: 5px;
-            padding: 8px;
-            width: 80%;
-        }
-        button {
-            padding: 10px;
-            margin-top: 10px;
-            background: green;
-            color: white;
-            border: none;
-            cursor: pointer;
-        }
-        #result {
-            margin-top: 15px;
-            font-weight: bold;
-            color: blue;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engineering Economy Solver - UET Taxila Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-<body>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
 
-<div class="container">
-    <h2>IRR Calculator</h2>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
 
-    <label>Number of Years:</label><br>
-    <input type="number" id="years" placeholder="e.g. 3"><br>
+        // --- Icon Component ---
+        const Icon = ({ name, className }) => {
+            useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, [name]);
+            return <i data-lucide={name} className={className}></i>;
+        };
 
-    <button onclick="createInputs()">Create Cash Flow Inputs</button>
+        // --- Math Helpers ---
+        const calculateIRR = (flows) => {
+            if (flows.length === 0) return null;
+            // Aggregate flows by time
+            const netFlows = flows.reduce((acc, f) => {
+                acc[f.t] = (acc[f.t] || 0) + f.val;
+                return acc;
+            }, {});
+            const entries = Object.entries(netFlows).map(([t, val]) => ({ t: parseInt(t), val }));
+            
+            // Newton-Raphson Method
+            let r = 0.1; // Initial guess 10%
+            for (let i = 0; i < 100; i++) {
+                let npv = 0;
+                let dNpv = 0;
+                for (const { t, val } of entries) {
+                    npv += val / Math.pow(1 + r, t);
+                    dNpv -= (t * val) / Math.pow(1 + r, t + 1);
+                }
+                let nextR = r - npv / dNpv;
+                if (Math.abs(nextR - r) < 0.0001) return nextR * 100;
+                r = nextR;
+            }
+            return null;
+        };
 
-    <div id="inputs"></div>
+        const Input = ({ label, value, onChange }) => (
+            <div className="flex flex-col">
+                <label className="text-[10px] font-bold text-slate-500 uppercase mb-1">{label}</label>
+                <input type="number" className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" 
+                       value={value} onChange={onChange} placeholder="0.00" />
+            </div>
+        );
 
-    <button onclick="calculateIRR()">Calculate IRR</button>
+        const ResultBox = ({ label, val, color, isPercent }) => {
+            const themes = {
+                blue: "bg-blue-50 border-blue-100 text-blue-700",
+                emerald: "bg-emerald-50 border-emerald-100 text-emerald-700",
+                amber: "bg-amber-50 border-amber-100 text-amber-700",
+                rose: "bg-rose-50 border-rose-100 text-rose-700",
+                indigo: "bg-indigo-50 border-indigo-100 text-indigo-700"
+            };
+            
+            const displayVal = isPercent 
+                ? (val !== null ? val.toFixed(2) + '%' : 'N/A')
+                : (val < 0 ? '-$' : '$') + Math.abs(val).toLocaleString(undefined, {minimumFractionDigits: 2});
 
-    <div id="result"></div>
-</div>
+            return (
+                <div className={`p-4 border rounded-xl ${themes[color]}`}>
+                    <p className="text-[10px] font-bold uppercase opacity-70">{label}</p>
+                    <p className="text-xl font-bold truncate">{displayVal}</p>
+                </div>
+            );
+        };
 
-<script>
-function createInputs() {
-    let years = document.getElementById("years").value;
-    let container = document.getElementById("inputs");
-    container.innerHTML = "";
+        const CashFlowDiagram = ({ flows, n }) => {
+            const width = 800, height = 220, padding = 60, baseY = 110;
+            if (!flows || flows.length === 0) return <div className="h-32 flex items-center justify-center text-slate-300 italic text-sm">Add flows to generate diagram...</div>;
+            
+            const maxVal = Math.max(...flows.map(f => Math.abs(f.val))) || 1;
+            const getX = (t) => padding + (t / Math.max(n, 1)) * (width - padding * 2);
 
-    for (let i = 0; i <= years; i++) {
-        container.innerHTML += 
-            `<input type="number" id="cf${i}" placeholder="Cash Flow Year ${i}"><br>`;
-    }
-}
+            return (
+                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto drop-shadow-sm">
+                    <line x1={padding} y1={baseY} x2={width-padding} y2={baseY} stroke="#cbd5e1" strokeWidth="2" />
+                    {flows.map((f, i) => {
+                        const x = getX(f.t);
+                        const h = (Math.abs(f.val) / maxVal) * 80 + 5;
+                        const color = f.val >= 0 ? '#10b981' : '#ef4444';
+                        return (
+                            <g key={i}>
+                                <line x1={x} y1={baseY} x2={x} y2={f.val >= 0 ? baseY-h : baseY+h} stroke={color} strokeWidth="3" />
+                                <text x={x} y={f.val >= 0 ? baseY-h-10 : baseY+h+20} textAnchor="middle" fontSize="11" fill={color} fontWeight="bold">{Math.abs(f.val).toFixed(0)}</text>
+                                <text x={x} y={baseY+40} textAnchor="middle" fontSize="10" fill="#94a3b8">{f.t}</text>
+                                <circle cx={x} cy={baseY} r="3" fill="#cbd5e1" />
+                            </g>
+                        );
+                    })}
+                </svg>
+            );
+        };
 
-function calculateIRR() {
-    let years = document.getElementById("years").value;
-    let cashFlows = [];
+        function CustomBuilder() {
+            const [i, setI] = useState('10');
+            const [n, setN] = useState('10');
+            const [flows, setFlows] = useState([]);
+            const [entry, setEntry] = useState({ type: 'single', amt: '', tS: '0', tE: '1', g: '0' });
 
-    for (let i = 0; i <= years; i++) {
-        let val = parseFloat(document.getElementById("cf" + i).value);
-        cashFlows.push(val);
-    }
+            const addFlow = () => {
+                if(!entry.amt) return;
+                const amt = parseFloat(entry.amt), tS = parseInt(entry.tS), tE = parseInt(entry.tE), g = parseFloat(entry.g);
+                let newEntries = [];
 
-    let irr = computeIRR(cashFlows);
+                if (entry.type === 'single') newEntries.push({ t: tS, val: amt });
+                else if (entry.type === 'uniform') {
+                    for (let k = tS; k <= tE; k++) newEntries.push({ t: k, val: amt });
+                } else if (entry.type === 'gradient') {
+                    for (let k = tS; k <= tE; k++) newEntries.push({ t: k, val: amt + (k - tS) * g });
+                }
+                setFlows([...flows, ...newEntries]);
+                setEntry({ ...entry, amt: '' });
+            };
 
-    if (irr !== null) {
-        document.getElementById("result").innerText = 
-            "IRR = " + (irr * 100).toFixed(2) + " %";
-    } else {
-        document.getElementById("result").innerText = 
-            "IRR not found";
-    }
-}
+            const rate = parseFloat(i)/100, periods = parseInt(n);
+            let p = 0;
+            flows.forEach(f => { if(f.t <= periods) p += f.val / Math.pow(1 + rate, f.t); });
+            
+            const f = p * Math.pow(1 + rate, periods);
+            const a = rate === 0 ? p / periods : p * (rate * Math.pow(1 + rate, periods)) / (Math.pow(1 + rate, periods) - 1);
+            const irrValue = calculateIRR(flows);
 
-// IRR Calculation using Newton-Raphson Method
-function computeIRR(cashFlows) {
-    let guess = 0.1;
-    let maxIter = 1000;
-    let tol = 1e-6;
+            return (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-2 gap-4 bg-white p-4 rounded-xl border">
+                        <Input label="Global Rate i (%)" value={i} onChange={e=>setI(e.target.value)} />
+                        <Input label="Project Life n" value={n} onChange={e=>setN(e.target.value)} />
+                    </div>
 
-    for (let i = 0; i < maxIter; i++) {
-        let npv = 0;
-        let dnpv = 0;
+                    <div className="bg-slate-100 p-5 rounded-2xl border-2 border-dashed border-slate-200 space-y-4">
+                        <div className="flex gap-4">
+                            {['single', 'uniform', 'gradient'].map(type => (
+                                <button key={type} onClick={()=>setEntry({...entry, type})} 
+                                        className={`text-xs font-bold px-3 py-1 rounded-full transition ${entry.type === type ? 'bg-blue-600 text-white':'bg-white text-slate-500'}`}>
+                                    {type.toUpperCase()}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <Input label="Amount $" value={entry.amt} onChange={e=>setEntry({...entry, amt:e.target.value})} />
+                            <Input label="Start t" value={entry.tS} onChange={e=>setEntry({...entry, tS:e.target.value})} />
+                            {entry.type !== 'single' && <Input label="End t" value={entry.tE} onChange={e=>setEntry({...entry, tE:e.target.value})} />}
+                            {entry.type === 'gradient' && <Input label="Gradient G" value={entry.g} onChange={e=>setEntry({...entry, g:e.target.value})} />}
+                        </div>
+                        <button onClick={addFlow} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg flex items-center justify-center gap-2">
+                            <Icon name="plus-circle" className="w-4 h-4"/> Add Series
+                        </button>
+                    </div>
 
-        for (let t = 0; t < cashFlows.length; t++) {
-            npv += cashFlows[t] / Math.pow((1 + guess), t);
-            dnpv -= t * cashFlows[t] / Math.pow((1 + guess), t + 1);
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <ResultBox label="Present Worth (P)" val={p} color="emerald" />
+                        <ResultBox label="Annual Worth (A)" val={a} color="rose" />
+                        <ResultBox label="Future Worth (F)" val={f} color="blue" />
+                        <ResultBox label="Internal Rate (IRR)" val={irrValue} color="indigo" isPercent={true} />
+                    </div>
+
+                    <div className="bg-white p-6 rounded-2xl border shadow-sm">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-sm font-bold text-slate-700 uppercase tracking-widest">Net Cash Flow Diagram</h3>
+                            <button onClick={()=>setFlows([])} className="text-[10px] text-red-500 font-bold hover:underline">CLEAR ALL</button>
+                        </div>
+                        <CashFlowDiagram flows={flows} n={periods} />
+                    </div>
+                </div>
+            );
         }
 
-        let newGuess = guess - npv / dnpv;
-
-        if (Math.abs(newGuess - guess) < tol) {
-            return newGuess;
+        function App() {
+            return (
+                <div className="min-h-screen p-4 md:p-10">
+                    <div className="max-w-4xl mx-auto space-y-8">
+                        <header className="flex justify-between items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                            <div>
+                                <h1 className="text-3xl font-black text-slate-800 tracking-tight">EcoSolve <span className="text-blue-600">Pro</span></h1>
+                                <p className="text-slate-400 text-xs font-bold uppercase tracking-tighter">UET Taxila Engineering Economy Toolkit</p>
+                            </div>
+                            <div className="p-4 bg-blue-600 text-white rounded-2xl rotate-3 shadow-lg shadow-blue-200">
+                                <Icon name="trending-up" className="w-8 h-8" />
+                            </div>
+                        </header>
+                        <main className="bg-white p-8 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100">
+                            <CustomBuilder />
+                        </main>
+                        <footer className="text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">
+                            Built for Mechanical Engineering Semester 5 • 2026
+                        </footer>
+                    </div>
+                </div>
+            );
         }
 
-        guess = newGuess;
-    }
-
-    return null;
-}
-</script>
-
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
 </body>
 </html>
